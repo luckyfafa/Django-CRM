@@ -1,12 +1,16 @@
 from django.urls import path
-
-from contacts import views
-
-app_name = "api_contacts"
+from contacts.views import (
+    ContactsListView,
+    ContactDetailView,
+    ContactDeleteView,
+    ContactsAddView,
+    ContactsEditView
+)
 
 urlpatterns = [
-    path("", views.ContactsListView.as_view()),
-    path("<str:pk>/", views.ContactDetailView.as_view()),
-    path("comment/<str:pk>/", views.ContactCommentView.as_view()),
-    path("attachment/<str:pk>/", views.ContactAttachmentView.as_view()),
+    path('', ContactsListView.as_view(), name='contacts_list'),
+    path('add/', ContactsAddView.as_view(), name='contacts_add'),
+    path('<int:pk>/', ContactDetailView.as_view(), name='contacts_detail'),
+    path('<int:pk>/edit/', ContactsEditView.as_view(), name='contacts_edit'),
+    path('<int:pk>/delete/', ContactDeleteView.as_view(), name='contacts_delete'),
 ]
