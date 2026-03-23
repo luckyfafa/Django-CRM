@@ -40,8 +40,9 @@ class Contact(AssignableMixin, BaseModel):
 
     # Address (flat fields like Lead model)
     address_line = models.CharField(_("Address"), max_length=255, blank=True, null=True)
+    province = models.CharField(_("Province"), max_length=255, blank=True, null=True)
     city = models.CharField(_("City"), max_length=255, blank=True, null=True)
-    state = models.CharField(_("State"), max_length=255, blank=True, null=True)
+    district = models.CharField(_("District"), max_length=255, blank=True, null=True)
     postcode = models.CharField(_("Postal Code"), max_length=64, blank=True, null=True)
     country = models.CharField(
         _("Country"), max_length=3, choices=COUNTRIES, blank=True, null=True

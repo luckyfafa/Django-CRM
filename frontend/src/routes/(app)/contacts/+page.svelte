@@ -34,6 +34,103 @@
   import { COUNTRIES, getCountryName } from '$lib/constants/countries.js';
   import { browser } from '$app/environment';
 
+  // 中国行政区划三级联动数据
+  let provinces = $state([]);
+  let cities = $state([]);
+  let districts = $state([]);
+  let loadingProvinces = $state(false);
+  let loadingCities = $state(false);
+  let loadingDistricts = $state(false);
+
+  // 初始化省份数据
+  async function loadProvinces() {
+    if (loadingProvinces || provinces.length > 0) return;
+    loadingProvinces = true;
+    try {
+      const response = await fetch('https://geo.datav.aliyun.com/areas_v3/bound/geojson?code=100000');
+      const data = await response.json();
+      provinces = data.features.map(feature => ({
+        value: feature.properties.adcode,
+        label: feature.properties.name
+      }));
+    } catch (error) {
+      console.error('加载省份数据失败:', error);
+      toast.error('加载省份数据失败，请稍后重试');
+    } finally {
+      loadingProvinces = false;
+    }
+  }
+
+  // 根据省份加载城市
+  async function loadCities(provinceCode) {
+    if (loadingCities || !provinceCode) return;
+    loadingCities = true;
+    try {
+      const response = await fetch(`https://geo.datav.aliyun.com/areas_v3/bound/geojson?code=${provinceCode}`);
+      const data = await response.json();
+      cities = data.features.map(feature => ({
+        value: feature.properties.adcode,
+        label: feature.properties.name
+      }));
+      districts = []; // 清空区县
+      drawerFormData.city = '';
+      drawerFormData.district = '';
+    } catch (error) {
+      console.error('加载城市数据失败:', error);
+      toast.error('加载城市数据失败，请稍后重试');
+    } finally {
+      loadingCities = false;
+    }
+  }
+
+  // 根据城市加载区县
+  async function loadDistricts(cityCode) {
+    if (loadingDistricts || !cityCode) return;
+    loadingDistricts = true;
+    try {
+      const response = await fetch(`https://geo.datav.aliyun.com/areas_v3/bound/geojson?code=${cityCode}`);
+      const data = await response.json();
+      districts = data.features.map(feature => ({
+        value: feature.properties.adcode,
+        label: feature.properties.name
+      }));
+    } catch (error) {
+      console.error('加载区县数据失败:', error);
+      toast.error('加载区县数据失败，请稍后重试');
+    } finally {
+      loadingDistricts = false;
+    }
+  }
+
+  // 监听省份变化
+  $effect(() => {
+    if (drawerFormData.province) {
+      loadCities(drawerFormData.province);
+    } else {
+      cities = [];
+      districts = [];
+      drawerFormData.city = '';
+      drawerFormData.district = '';
+    }
+  });
+
+  // 监听城市变化
+  $effect(() => {
+    if (drawerFormData.city) {
+      loadDistricts(drawerFormData.city);
+    } else {
+      districts = [];
+      drawerFormData.district = '';
+    }
+  });
+
+  // 打开抽屉时加载省份数据
+  $effect(() => {
+    if (drawerOpen) {
+      loadProvinces();
+    }
+  });
+
   // Column visibility configuration
   const STORAGE_KEY = 'contacts-column-config';
 
@@ -65,6 +162,20 @@
     { key: 'email', label: 'Email', type: 'email', width: 'w-52', emptyText: '' },
     { key: 'phone', label: 'Phone', type: 'text', width: 'w-36', emptyText: '' },
     {
+      key: 'city',
+      label: 'City',
+      type: 'text',
+      width: 'w-36',
+      getValue: (row) => {
+        const parts = [];
+        if (row.province) parts.push(row.province);
+        if (row.city) parts.push(row.city);
+        if (row.district) parts.push(row.district);
+        return parts.join(' ');
+      },
+      emptyText: ''
+    },
+    {
       key: 'createdAt',
       label: 'Created',
       type: 'date',
@@ -85,7 +196,7 @@
   ];
 
   // Default visible columns (excludes owner)
-  const DEFAULT_VISIBLE_COLUMNS = ['name', 'organization', 'title', 'email', 'phone', 'createdAt'];
+  const DEFAULT_VISIBLE_COLUMNS = ['name', 'organization', 'title', 'email', 'phone', 'city', 'createdAt'];
 
   // Country options for drawer
   const countryOptions = COUNTRIES.map((c) => ({ value: c.code, label: c.name }));
@@ -213,15 +324,33 @@
       icon: Linkedin,
       placeholder: 'https://linkedin.com/in/...'
     },
+    { key: 'addressLine', label: 'Address', type: 'text', icon: MapPin, placeholder: 'Street address' },
     {
-      key: 'addressLine',
-      label: 'Address',
-      type: 'text',
-      icon: MapPin,
-      placeholder: 'Street address'
+      key: 'province',
+      label: 'Province',
+      type: 'select',
+      placeholder: 'Select province',
+      options: provinces,
+      loading: loadingProvinces
     },
-    { key: 'city', label: 'City', type: 'text', placeholder: 'City' },
-    { key: 'state', label: 'State', type: 'text', placeholder: 'State/Province' },
+    {
+      key: 'city',
+      label: 'City',
+      type: 'select',
+      placeholder: 'Select city',
+      options: cities,
+      loading: loadingCities,
+      disabled: !drawerFormData.province
+    },
+    {
+      key: 'district',
+      label: 'District',
+      type: 'select',
+      placeholder: 'Select district',
+      options: districts,
+      loading: loadingDistricts,
+      disabled: !drawerFormData.city
+    },
     { key: 'postcode', label: 'Postal Code', type: 'text', placeholder: 'Postal code' },
     {
       key: 'country',
@@ -316,8 +445,9 @@
     doNotCall: false,
     linkedInUrl: '',
     addressLine: '',
+    province: '',
     city: '',
-    state: '',
+    district: '',
     postcode: '',
     country: '',
     description: '',
@@ -335,9 +465,20 @@
       } else if (selectedContact) {
         drawerFormData = {
           ...selectedContact,
+          // Map state to province for consistency with drawer fields
+          province: selectedContact.state || selectedContact.province || '',
+          district: selectedContact.district || '',
           // Extract tag IDs from tag objects
           tags: (selectedContact.tags || []).map((/** @type {any} */ t) => t.id)
         };
+        // 回显城市数据
+        if (drawerFormData.province) {
+          loadCities(drawerFormData.province).then(() => {
+            if (drawerFormData.city) {
+              loadDistricts(drawerFormData.city);
+            }
+          });
+        }
       }
     }
   });

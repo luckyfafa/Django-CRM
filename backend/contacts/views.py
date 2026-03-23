@@ -49,7 +49,11 @@ class ContactsListView(APIView, LimitOffsetPagination):
             if params.get("name"):
                 queryset = queryset.filter(first_name__icontains=params.get("name"))
             if params.get("city"):
-                queryset = queryset.filter(address__city__icontains=params.get("city"))
+                queryset = queryset.filter(city__icontains=params.get("city"))
+            if params.get("province"):
+                queryset = queryset.filter(province__icontains=params.get("province"))
+            if params.get("district"):
+                queryset = queryset.filter(district__icontains=params.get("district"))
             if params.get("phone"):
                 queryset = queryset.filter(phone__icontains=params.get("phone"))
             if params.get("email"):
@@ -69,6 +73,9 @@ class ContactsListView(APIView, LimitOffsetPagination):
                     | Q(last_name__icontains=search)
                     | Q(email__icontains=search)
                     | Q(phone__icontains=search)
+                    | Q(province__icontains=search)
+                    | Q(city__icontains=search)
+                    | Q(district__icontains=search)
                 )
             if params.get("created_at__gte"):
                 queryset = queryset.filter(
@@ -197,6 +204,12 @@ class ContactsListView(APIView, LimitOffsetPagination):
                 id__in=tag_ids, org=request.profile.org, is_active=True
             )
             contact_obj.tags.add(*tag_objs)
+
+        # Return success response
+        return Response(
+            {"error": False, "message": "Contact created successfully"},
+            status=status.HTTP_201_CREATED
+        )
 
         recipients = list(contact_obj.assigned_to.all().values_list("id", flat=True))
         send_email_to_assigned_user.delay(

@@ -40,8 +40,9 @@ class ContactSerializer(serializers.ModelSerializer):
             "linkedin_url",
             # Address
             "address_line",
+            "province",
             "city",
-            "state",
+            "district",
             "postcode",
             "country",
             # Assignment
@@ -105,8 +106,9 @@ class CreateContactSerializer(serializers.ModelSerializer):
             "linkedin_url",
             # Address
             "address_line",
+            "province",
             "city",
-            "state",
+            "district",
             "postcode",
             "country",
             # Notes
